@@ -12,7 +12,7 @@
 <!-- Bump on every deploy (and APP_VERSION in the script to match): the
      Home Screen app compares this against the live page and reloads
      itself when a newer version is up, instead of running a stale copy. -->
-<meta name="finny-version" content="2026.12.18-4" />
+<meta name="finny-version" content="2026.12.18-5" />
 <meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)" />
 <link rel="manifest" href="manifest.json" />
@@ -452,12 +452,12 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
   <div id="gym-today"></div>
   <div class="week-strip" id="gym-week"></div>
   <div class="gym-stats" id="gym-stats"></div>
-  <h2 class="all-title">All workouts</h2>
+  <h2 class="all-title">Workouts</h2>
   <div class="gym-toolbar" id="gym-toolbar">
-    <button class="chip" type="button" data-filter="chest">Chest</button>
-    <button class="chip" type="button" data-filter="legs">Legs</button>
-    <button class="chip" type="button" data-filter="arms">Arms</button>
-    <button class="chip on" type="button" data-filter="all">All</button>
+    <button class="chip" type="button" data-filter="chest" aria-pressed="false">Chest</button>
+    <button class="chip" type="button" data-filter="legs" aria-pressed="false">Legs</button>
+    <button class="chip" type="button" data-filter="arms" aria-pressed="false">Arms</button>
+    <button class="chip" type="button" data-filter="all" aria-pressed="false">All</button>
     <button class="reset-btn" id="gym-reset" type="button">Reset to original</button>
   </div>
   <div class="gym-hint">Tap the arrow on an exercise to change its reps, sets &amp; weight. Changes stay while the app is open.</div>
@@ -563,7 +563,15 @@ const GYM_ORIGINAL = [
   ]},
 ];
 let gym = JSON.parse(JSON.stringify(GYM_ORIGINAL));
-let gymFilter = "all";
+/* The Gym list opens on today's group (Melbourne day), never on "All" —
+   "All" is the last chip and only shows everything when tapped.
+   Thursday is the day off, so it defaults to tomorrow's Chest. */
+function defaultGymFilter() {
+  const today = SPLIT_BY_DAY[melbParts(new Date()).weekday];
+  const g = GYM_ORIGINAL.find(x => x.name === today);
+  return g ? g.id : "chest";
+}
+let gymFilter = defaultGymFilter();
 
 /* ---------------- State ---------------- */
 const state = {
@@ -643,7 +651,7 @@ function setTab(tab, scroll) {
   positionPill(TABS.indexOf(tab), false);
   if (scroll !== false) window.scrollTo({ top: 0, behavior: "instant" });
   if (tab === "arsenal") renderArsenal();
-  if (tab === "gym") { gymFilter = "all"; renderGym(); }
+  if (tab === "gym") { gymFilter = defaultGymFilter(); renderGym(); }
 }
 function pillGeom() {
   const bar = $("#tabbar"), btns = $$(".tab-btn");
@@ -1446,9 +1454,11 @@ function renderGym() {
   const p = melbParts(new Date());
   const weekdayLong = new Intl.DateTimeFormat("en-AU", { timeZone: MELB, weekday: "long" }).format(new Date());
   // Today first: summary card with today's editable exercises directly
-  // under it. The full Chest/Legs/Arms list is last, below the week
-  // strip and stats, filtered by the chips (All last, on when opened).
-  // Thursday has no today group — just the day-off card, list still last.
+  // under it. The Chest/Legs/Arms list is last, below the week strip
+  // and stats, filtered by the chips — today's group is selected when
+  // the Gym page opens, "All" is the last chip and only shows
+  // everything when tapped. Thursday has no today group — just the
+  // day-off card, with the list defaulting to tomorrow's Chest.
   const tgi = gym.findIndex(g => g.name === today);
   const tg = tgi >= 0 ? gym[tgi] : null;
   let todayHTML;
@@ -1480,7 +1490,11 @@ function renderGym() {
     '<div class="gym-stat"><b>' + totalSets + "</b><span>Sets</span></div>" +
     '<div class="gym-stat"><b>' + fmtNum(totalVol) + "</b><span>kg volume</span></div>";
   // Groups (full list, last)
-  $$("#gym-toolbar .chip").forEach(c => c.classList.toggle("on", c.dataset.filter === gymFilter));
+  $$("#gym-toolbar .chip").forEach(c => {
+    const on = c.dataset.filter === gymFilter;
+    c.classList.toggle("on", on);
+    c.setAttribute("aria-pressed", String(on));
+  });
   $("#gym-groups").innerHTML = gym.map((g, gi) => {
     if (gymFilter !== "all" && gymFilter !== g.id) return "";
     const isToday = g.name === today;
@@ -1911,7 +1925,7 @@ window.addEventListener("pageshow", e => {
    copy never loops. Bump APP_VERSION and the meta tag together on every
    deploy. Only runs in the Home Screen app / on the live site, never in
    previews. */
-const APP_VERSION = "2026.12.18-4";
+const APP_VERSION = "2026.12.18-5";
 (function versionCheck() {
   const standalone = window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone;
