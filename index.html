@@ -9,6 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Finny" />
+<!-- Bump on every deploy (and APP_VERSION in the script to match): the
+     Home Screen app compares this against the live page and reloads
+     itself when a newer version is up, instead of running a stale copy. -->
+<meta name="finny-version" content="2026.12.18-2" />
 <meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)" />
 <link rel="manifest" href="manifest.json" />
@@ -298,9 +302,28 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
   background:var(--gym-accent-bg);color:var(--gym-accent-strong);padding:4px 9px;border-radius:99px}
 .group-vol{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:.8rem;font-weight:600;color:var(--gym-dim);white-space:nowrap}
 .group-sub{font-size:13.5px;color:var(--gym-dim);margin-top:8px}
-.ex{padding:16px 0;border-bottom:1px solid var(--gym-line)}
-.ex-name{font-size:17px;font-weight:750;letter-spacing:-.01em}
-.ex-controls{display:flex;align-items:flex-start;gap:6px;margin-top:12px;flex-wrap:wrap}
+/* Each exercise is one line — name, its numbers, and a dropdown button.
+   Tapping the line drops down the steppers to change reps/sets/weight. */
+.ex{border-bottom:1px solid var(--gym-line)}
+.ex-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:15px 2px;min-height:58px;color:var(--gym-ink)}
+.ex-row:active{opacity:.65}
+.ex-row:focus-visible{outline:2px solid var(--gym-accent);outline-offset:-2px;border-radius:10px}
+.ex-name{flex:1;min-width:0;font-size:16px;font-weight:750;letter-spacing:-.01em;line-height:1.25}
+.ex-spec{font-family:"IBM Plex Mono",monospace;font-size:13.5px;font-weight:600;
+  color:var(--gym-accent-strong);white-space:nowrap}
+.ex-chev{flex:none;width:34px;height:34px;border-radius:50%;background:var(--gym-chip);
+  display:flex;align-items:center;justify-content:center;color:var(--gym-accent-strong);
+  transition:transform .3s cubic-bezier(.22,1,.36,1),background .2s}
+.ex-chev svg{width:18px;height:18px}
+.ex.open .ex-chev{transform:rotate(180deg);background:var(--gym-accent-bg)}
+.ex-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.22,1,.36,1)}
+.ex.open .ex-panel{grid-template-rows:1fr}
+.ex-panel-in{overflow:hidden;min-height:0}
+@media (prefers-reduced-motion:reduce){
+  .ex-panel,.ex-chev{transition:none}
+}
+.ex-controls{display:flex;align-items:flex-start;gap:6px;margin-top:2px;flex-wrap:wrap}
 .control{display:flex;flex-direction:column;align-items:center;gap:2px}
 .stepper{display:flex;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--gym-line);border-radius:14px;padding:3px}
 .step-btn{width:40px;height:42px;border-radius:11px;font-size:20px;font-weight:700;color:var(--gym-accent-strong);
@@ -312,7 +335,7 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 .control-label{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gym-dim)}
 .sep{font-family:"IBM Plex Mono",monospace;color:var(--gym-dim);font-weight:600;font-size:1.05rem;padding-top:13px}
 .unit{font-family:"IBM Plex Mono",monospace;font-size:.85rem;font-weight:600;color:var(--gym-dim);padding-right:6px}
-.ex-detail{font-size:13px;color:var(--gym-dim);margin-top:9px;font-family:"IBM Plex Mono",monospace}
+.ex-detail{font-size:13px;color:var(--gym-dim);margin:9px 0 16px;font-family:"IBM Plex Mono",monospace}
 .abs-head{display:flex;justify-content:space-between;gap:12px;margin-top:20px;padding:12px 14px;
   background:var(--gym-accent-bg);border-radius:14px;font-size:14px;font-weight:700;color:var(--gym-accent-strong)}
 .group-foot{display:flex;justify-content:space-between;font-size:13.5px;color:var(--gym-dim);padding-top:12px;font-weight:600}
@@ -333,15 +356,20 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
   background:var(--tabbar-bg);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
   border:1px solid var(--border);border-radius:99px;padding:5px;box-shadow:var(--shadow);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tabbar-pill{position:absolute;top:5px;bottom:5px;border-radius:99px;background:var(--tabbar-pill);
-  transition:left .5s cubic-bezier(.22,1,.36,1),width .5s cubic-bezier(.22,1,.36,1);will-change:left,width}
+  transition:left .5s cubic-bezier(.22,1,.36,1),width .5s cubic-bezier(.22,1,.36,1),opacity .3s;will-change:left,width}
 .tabbar.dragging .tabbar-pill{transition:none}
 .tab-btn{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;
   padding:7px 0 6px;border-radius:99px;font-size:12px;font-weight:700;color:var(--tabbar-off);min-height:52px;
   transition:color .3s,background .2s,box-shadow .2s;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tab-btn svg{width:22px;height:22px;pointer-events:none}
 .tab-btn.on{color:var(--tabbar-on)}
-/* Reorder mode: tabs wiggle (via the independent rotate property, so the
-   slide-aside transform still applies) and the dragged tab lifts. */
+/* Reorder mode: only the tab icons/labels move — the oval pill stays
+   exactly where it was (faded back so labels sliding over it stay
+   readable) and only glides under the current tab once reordering ends.
+   Tabs wiggle (via the independent rotate property, so the slide-aside
+   transform still applies) and the dragged tab lifts. */
+.tabbar.reordering .tabbar-pill{opacity:.22}
+.tabbar.reordering .tab-btn.on{color:var(--text)}
 @keyframes tab-wiggle{from{rotate:-1.4deg}to{rotate:1.4deg}}
 .tabbar.reordering .tab-btn{animation:tab-wiggle .26s ease-in-out infinite alternate;cursor:grab;
   transition:transform .25s cubic-bezier(.22,1,.36,1),color .3s,background .2s,box-shadow .2s}
@@ -425,7 +453,7 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
   <div class="gym-hero">
     <div class="gym-eyebrow">Your program</div>
     <div class="gym-title">Gym<br />Routine<span class="dot">.</span></div>
-    <p class="gym-sub">Chest Monday &amp; Friday, legs Tuesday &amp; Saturday, arms Wednesday &amp; Sunday, Thursday off. Tap + or − to adjust any number.</p>
+    <p class="gym-sub">Chest Monday &amp; Friday, legs Tuesday &amp; Saturday, arms Wednesday &amp; Sunday, Thursday off. Tap an exercise to adjust its numbers.</p>
   </div>
   <div id="gym-today"></div>
   <div class="week-strip" id="gym-week"></div>
@@ -437,7 +465,7 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
     <button class="chip" type="button" data-filter="arms">Arms</button>
     <button class="reset-btn" id="gym-reset" type="button">Reset to original</button>
   </div>
-  <div class="gym-hint">Every number is adjustable — reps, sets &amp; weight. Changes stay while the app is open.</div>
+  <div class="gym-hint">Tap the arrow on an exercise to change its reps, sets &amp; weight. Changes stay while the app is open.</div>
   <div id="gym-groups"></div>
 </section>
 
@@ -652,8 +680,14 @@ function positionPill(i, stretch) {
 
   function enterReorder() {
     reorderMode = true;
+    bar.classList.remove("dragging");
     bar.classList.add("reordering");
     wrap.classList.add("reordering");
+    // The pill does not move during reorder: settle it under the current
+    // tab now (undoing any small glide from finger drift while holding),
+    // then leave it there until exitReorder glides it to the tab's new slot.
+    $$(".tab-btn").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+    positionPill(TABS.indexOf(state.tab), false);
     if (navigator.vibrate) navigator.vibrate(12);
   }
   function exitReorder() {
@@ -666,16 +700,26 @@ function positionPill(i, stretch) {
   }
   $("#reorder-done").addEventListener("click", exitReorder);
   // Tapping anywhere outside the tab bar finishes reordering, and that tap
-  // is swallowed so it doesn't also press whatever sits underneath.
-  document.addEventListener("pointerdown", e => {
-    if (reorderMode && !wrap.contains(e.target)) {
-      exitReorder();
-      suppressClickUntil = Date.now() + 500;
-      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
-      document.addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 600);
-    }
-  }, true);
+  // is swallowed so it doesn't also press whatever sits underneath. Both
+  // pointer and touch are listened for (iOS standalone does not always
+  // deliver pointer events reliably); the timestamp stops one physical
+  // tap, which fires both, from being handled twice.
+  let lastOutsideTapAt = 0;
+  function outsideTap(target) {
+    if (!reorderMode || wrap.contains(target)) return false;
+    if (Date.now() - lastOutsideTapAt < 700) return true;
+    lastOutsideTapAt = Date.now();
+    exitReorder();
+    suppressClickUntil = Date.now() + 500;
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 600);
+    return true;
+  }
+  document.addEventListener("pointerdown", e => { outsideTap(e.target); }, true);
+  document.addEventListener("touchstart", e => {
+    if (outsideTap(e.target)) e.preventDefault();
+  }, { capture: true, passive: false });
   // No iOS callout / context menu from holding a tab.
   bar.addEventListener("contextmenu", e => e.preventDefault());
 
@@ -685,7 +729,6 @@ function positionPill(i, stretch) {
     reorderDrag = { id: pointerId, from: idx, target: idx, startX: clientX, dx: 0,
                     btn: $$(".tab-btn")[idx] };
     reorderDrag.btn.classList.add("lifted");
-    bar.classList.add("dragging"); // pill follows without lag
     moveReorderDrag(clientX);
   }
   function moveReorderDrag(clientX) {
@@ -701,14 +744,9 @@ function positionPill(i, stretch) {
       if (rd.from > rd.target && i < rd.from && i >= rd.target) shift = g.w;
       b.style.transform = shift ? "translateX(" + shift + "px)" : "";
     });
-    // Pill tracks the current tab's slot while tabs move around it.
-    const cur = TABS.indexOf(state.tab);
-    let slot = cur;
-    if (cur === rd.from) slot = rd.from + rd.dx / g.w;
-    else if (rd.from < rd.target && cur > rd.from && cur <= rd.target) slot = cur - 1;
-    else if (rd.from > rd.target && cur < rd.from && cur >= rd.target) slot = cur + 1;
-    pill.style.left = (5 + slot * g.w) + "px";
-    pill.style.width = g.w + "px";
+    // The oval pill is deliberately not touched here: only the tab
+    // icons/labels move while reordering. It stays in the slot it held
+    // when reorder mode began and glides under the current tab on exit.
   }
   function clearReorderTransforms() {
     $$(".tab-btn").forEach(b => { b.style.transform = ""; b.classList.remove("lifted"); });
@@ -732,40 +770,54 @@ function positionPill(i, stretch) {
       try { localStorage.setItem("finny-tab-order", JSON.stringify(TABS)); }
       catch (e) { /* order still applies for this session */ }
     }
-    // Stay in reorder mode (Done / tap outside exits); pill glides back
-    // under the current tab wherever it now sits.
-    positionPill(TABS.indexOf(state.tab), false);
+    // Stay in reorder mode (Done / tap outside exits). The pill stays put
+    // for the whole of reorder mode; exitReorder glides it under the
+    // current tab wherever that tab now sits.
   }
 
-  bar.addEventListener("pointerdown", e => {
-    bar.setPointerCapture(e.pointerId);
-    if (reorderMode) { startReorderDrag(e.pointerId, e.clientX); return; }
+  /* One gesture handler fed by BOTH pointer and touch events. iOS in
+     Home Screen (standalone) mode does not always deliver pointer events
+     reliably for a long press — the hold could simply never register —
+     so touch events drive the exact same logic as a fallback. A physical
+     touch fires pointer events first, so while a pointer gesture is
+     active (or just finished) the matching touch events are ignored and
+     nothing is ever handled twice. */
+  let lastPointerEventAt = 0;
+
+  function gestureDown(id, clientX, clientY) {
+    if (reorderMode) { startReorderDrag(id, clientX); return; }
     const rect = bar.getBoundingClientRect();
-    drag = { id: e.pointerId, startX: e.clientX, lastX: e.clientX, moved: false, rect };
-    // Hold ~0.5s without sliding into a glide: enter reorder mode and pick
-    // the held tab straight up, so the same touch can drag it into place.
+    drag = { id, startX: clientX, startY: clientY, lastX: clientX, lastY: clientY,
+             moved: false, rect };
+    // Hold ~0.45s to enter reorder mode and pick the held tab straight up,
+    // so the same touch can drag it into place. A fingertip holding still
+    // on glass drifts, so small drift (under 20px) does not cancel the
+    // hold — only a real glide does.
     clearTimeout(longPressTimer);
     longPressTimer = setTimeout(() => {
-      if (!drag || drag.id !== e.pointerId || drag.moved) return;
+      if (!drag || drag.id !== id) return;
+      if (Math.hypot(drag.lastX - drag.startX, drag.lastY - drag.startY) > 20) return;
       const heldX = drag.lastX;
       drag = null;
       enterReorder();
-      startReorderDrag(e.pointerId, heldX);
-    }, 500);
-  });
-  bar.addEventListener("pointermove", e => {
-    if (reorderDrag && e.pointerId === reorderDrag.id) { moveReorderDrag(e.clientX); return; }
-    if (!drag || e.pointerId !== drag.id) return;
-    drag.lastX = e.clientX;
-    const dx = e.clientX - drag.startX;
+      startReorderDrag(id, heldX);
+    }, 450);
+  }
+  function gestureMove(id, clientX, clientY) {
+    if (reorderDrag && id === reorderDrag.id) { moveReorderDrag(clientX); return; }
+    if (!drag || id !== drag.id) return;
+    drag.lastX = clientX; drag.lastY = clientY;
+    if (Math.hypot(clientX - drag.startX, clientY - drag.startY) > 20) {
+      clearTimeout(longPressTimer); // a glide is not a long-press
+    }
+    const dx = clientX - drag.startX;
     if (!drag.moved && Math.abs(dx) < 8) return;
     drag.moved = true;
-    clearTimeout(longPressTimer); // a glide is not a long-press
     bar.classList.add("dragging");
     const g = pillGeom(), cur = TABS.indexOf(state.tab);
     const restLeft = g.left(cur), restRight = restLeft + g.w;
     // Front edge leads toward the finger, back edge catches up behind it.
-    const finger = Math.max(5, Math.min(bar.clientWidth - 5, e.clientX - drag.rect.left));
+    const finger = Math.max(5, Math.min(bar.clientWidth - 5, clientX - drag.rect.left));
     let left, width;
     if (finger >= restLeft + g.w / 2) {
       const front = Math.min(bar.clientWidth - 5, restRight + (finger - (restLeft + g.w / 2)) * 1.25);
@@ -781,42 +833,82 @@ function positionPill(i, stretch) {
     const hover = Math.max(0, Math.min(2, Math.floor((centre - 5) / g.w)));
     $$(".tab-btn").forEach((b, i) => b.classList.toggle("on", i === hover));
     drag.hover = hover;
-  });
-  const end = e => {
+  }
+  function gestureEnd(id, clientX, clientY, cancelled) {
     clearTimeout(longPressTimer);
-    if (reorderDrag && e.pointerId === reorderDrag.id) {
+    if (reorderDrag && id === reorderDrag.id) {
       suppressClickUntil = Date.now() + 500;
-      if (e.type === "pointercancel") {
-        cancelReorderDrag();
-        positionPill(TABS.indexOf(state.tab), false);
-      } else dropReorderDrag();
+      // Pill stays put either way; exitReorder settles it under the tab.
+      if (cancelled) cancelReorderDrag(); else dropReorderDrag();
       return;
     }
     if (reorderMode) return; // taps in reorder mode never switch views
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag || id !== drag.id) return;
     const wasDrag = drag.moved, hover = drag.hover, rect = drag.rect;
     drag = null;
     bar.classList.remove("dragging");
     suppressClickUntil = Date.now() + 500;
-    if (e.type === "pointercancel") { setTab(state.tab, false); return; }
+    if (cancelled) { setTab(state.tab, false); return; }
     if (wasDrag && hover != null) { setTab(TABS[hover]); return; }
     if (wasDrag) { setTab(state.tab, false); return; }
     // Plain tap: switch to the tab under the finger. The click event can't
     // be trusted to reach the button (pointer capture retargets it to the
     // bar), so resolve the tab from the release position instead.
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const x = clientX - rect.left, y = clientY - rect.top;
     if (x < -12 || x > rect.width + 12 || y < -12 || y > rect.height + 12) return;
     const g = pillGeom();
     const idx = Math.max(0, Math.min(2, Math.floor((x - 5) / g.w)));
     setTab(TABS[idx]);
+  }
+
+  bar.addEventListener("pointerdown", e => {
+    lastPointerEventAt = Date.now();
+    // Capture keeps move/up coming to the bar if the finger slides off it.
+    // Guarded: if capture throws (seen on iOS), the gesture must still run.
+    try { bar.setPointerCapture(e.pointerId); } catch (err) { /* carry on */ }
+    gestureDown(e.pointerId, e.clientX, e.clientY);
+  });
+  bar.addEventListener("pointermove", e => {
+    lastPointerEventAt = Date.now();
+    gestureMove(e.pointerId, e.clientX, e.clientY);
+  });
+  const pointerEnd = e => {
+    lastPointerEventAt = Date.now();
+    gestureEnd(e.pointerId, e.clientX, e.clientY, e.type === "pointercancel");
   };
-  bar.addEventListener("pointerup", end);
-  bar.addEventListener("pointercancel", end);
+  bar.addEventListener("pointerup", pointerEnd);
+  bar.addEventListener("pointercancel", pointerEnd);
+
+  // Touch fallback (see above). preventDefault stops iOS turning the hold
+  // into a callout/selection/scroll and stops a duplicate click; taps are
+  // resolved by gestureEnd, exactly as with pointer events.
+  function touchGesture(e, phase) {
+    // Pointer events are handling this touch: stay out of the way. Only
+    // take over if they never arrived, or went silent mid-gesture.
+    if (Date.now() - lastPointerEventAt < 700) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const id = "touch-" + t.identifier;
+    if (phase !== "down") { // adopt a gesture pointer events abandoned
+      if (reorderDrag && reorderDrag.id !== id) reorderDrag.id = id;
+      if (drag && drag.id !== id) drag.id = id;
+    }
+    if (phase === "down") gestureDown(id, t.clientX, t.clientY);
+    else if (phase === "move") gestureMove(id, t.clientX, t.clientY);
+    else gestureEnd(id, t.clientX, t.clientY, phase === "cancel");
+  }
+  bar.addEventListener("touchstart", e => { e.preventDefault(); touchGesture(e, "down"); }, { passive: false });
+  bar.addEventListener("touchmove", e => { e.preventDefault(); touchGesture(e, "move"); }, { passive: false });
+  bar.addEventListener("touchend", e => { e.preventDefault(); touchGesture(e, "up"); }, { passive: false });
+  bar.addEventListener("touchcancel", e => { touchGesture(e, "cancel"); }, { passive: false });
+
   $$(".tab-btn").forEach(b => b.addEventListener("click", () => {
     if (reorderMode || Date.now() < suppressClickUntil) return;
     setTab(b.dataset.tab);
   }));
-  window.addEventListener("resize", () => positionPill(TABS.indexOf(state.tab), false));
+  window.addEventListener("resize", () => {
+    if (!reorderMode) positionPill(TABS.indexOf(state.tab), false);
+  });
 })();
 /* ---------------- Home header ---------------- */
 function renderHomeHead() {
@@ -1336,15 +1428,28 @@ function stepperHTML(gi, kind, ei, field, value, label, unit) {
     '<button type="button" class="step-btn" data-step="' + id + ':1" aria-label="Increase ' + label + '">+</button>' +
     '</div><div class="control-label">' + label + "</div></div>";
 }
+/* Which exercises are dropped down. Kept outside the render so changing
+   a number (which re-renders the gym) doesn't collapse the open row. */
+const gymOpen = new Set();
 function exerciseHTML(g, gi, kind, ex, ei) {
   const totalReps = ex.reps * ex.sets * (ex.perSide ? 2 : 1);
-  return '<div class="ex"><div class="ex-name">' + esc(ex.name) + '</div><div class="ex-controls">' +
+  const key = gi + ":" + kind + ":" + ei;
+  const open = gymOpen.has(key);
+  const spec = ex.reps + (ex.perSide ? "/side" : "") + " × " + ex.sets +
+    (ex.weight != null ? " @ " + ex.weight + "kg" : "");
+  return '<div class="ex' + (open ? " open" : "") + '">' +
+    '<button type="button" class="ex-row" data-toggle="' + key + '" aria-expanded="' + open + '">' +
+    '<span class="ex-name">' + esc(ex.name) + '</span>' +
+    '<span class="ex-spec">' + spec + "</span>" +
+    '<span class="ex-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>' +
+    "</button>" +
+    '<div class="ex-panel"><div class="ex-panel-in"><div class="ex-controls">' +
     stepperHTML(gi, kind, ei, "reps", ex.reps, ex.perSide ? "Reps / side" : "Reps") +
     '<span class="sep">×</span>' +
     stepperHTML(gi, kind, ei, "sets", ex.sets, "Sets") +
     (ex.weight != null ? '<span class="sep">@</span>' + stepperHTML(gi, kind, ei, "weight", ex.weight, "Weight", "kg") : "") +
     '</div><div class="ex-detail">' + ex.reps + " reps" + (ex.perSide ? " / side" : "") + " · " + ex.sets + " sets · " + totalReps + " total reps" +
-    (ex.weight ? " · " + fmtNum(exVolume(ex)) + " kg volume" : "") + "</div></div>";
+    (ex.weight ? " · " + fmtNum(exVolume(ex)) + " kg volume" : "") + "</div></div></div></div>";
 }
 function renderGym() {
   const today = todayGym();
@@ -1412,6 +1517,13 @@ function gymSet(gi, kind, ei, field, value) {
   renderGym();
 }
 function bindGymControls() {
+  $$("[data-toggle]").forEach(b => b.addEventListener("click", () => {
+    const key = b.dataset.toggle;
+    const open = !gymOpen.has(key);
+    if (open) gymOpen.add(key); else gymOpen.delete(key);
+    b.closest(".ex").classList.toggle("open", open);
+    b.setAttribute("aria-expanded", String(open));
+  }));
   $$("[data-step]").forEach(b => b.addEventListener("click", () => {
     const [gi, kind, ei, field, dir] = b.dataset.step.split(":");
     const g = gym[+gi], ex = kind === "abs" ? g.abs[+ei] : g.exercises[+ei];
@@ -1801,6 +1913,52 @@ window.addEventListener("pageshow", e => {
     refreshAll();
   }
 });
+
+/* ---------------- Version self-check ----------------
+   The iOS Home Screen app can keep running a stale cached copy of this
+   page long after a new version is published, so fixes appear to "not
+   work on the app". On open and on resume, fetch the live page bypassing
+   caches and compare its finny-version marker with this copy's; if they
+   differ, reload once with a cache-busting query so the new version
+   takes over. The ?v= guard means a reload that still serves the old
+   copy never loops. Bump APP_VERSION and the meta tag together on every
+   deploy. Only runs in the Home Screen app / on the live site, never in
+   previews. */
+const APP_VERSION = "2026.12.18-2";
+(function versionCheck() {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone;
+  if (!standalone && !/\.github\.io$/.test(location.hostname)) return;
+  let lastCheckAt = 0;
+  function check() {
+    if (Date.now() - lastCheckAt < 30e3) return;
+    lastCheckAt = Date.now();
+    fetch(location.pathname + "?finny-check=" + Date.now(),
+          { cache: "no-store", credentials: "same-origin" })
+      .then(r => (r.ok ? r.text() : null))
+      .then(text => {
+        if (!text) return;
+        const m = text.match(/name="finny-version" content="([^"]+)"/);
+        if (!m || m[1] === APP_VERSION) return;
+        if (new URLSearchParams(location.search).get("v") === m[1]) return;
+        const reload = () => {
+          // Never yank the page away mid-reorder; retry shortly.
+          if (document.querySelector(".tabbar.reordering")) {
+            setTimeout(reload, 5000); return;
+          }
+          location.replace(location.pathname + "?v=" +
+            encodeURIComponent(m[1]) + location.hash);
+        };
+        reload();
+      })
+      .catch(() => { /* offline: keep running this copy */ });
+  }
+  setTimeout(check, 1500);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") check();
+  });
+  window.addEventListener("pageshow", e => { if (e.persisted) check(); });
+})();
 
 </script>
 </body>
