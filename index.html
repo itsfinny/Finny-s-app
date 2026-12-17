@@ -543,7 +543,20 @@ const state = {
   statIdx: 0,
   ratingOpen: null,
   updatedAt: null,
+  // Arsenal sections start as the baked snapshot and are replaced by live
+  // feeds on open; the *Live flags drive the "as of <date>" fallback labels.
+  tablesLive: false,
+  news: BAKED.news || [], newsLive: false,
+  injuries: BAKED.injuries || [], injuriesLive: false,
+  statLeaders: BAKED.statLeaders || [], statsLive: false,
+  playerRatings: BAKED.playerRatings || [], ratingsLive: false,
+  lastFetchAt: 0,
 };
+const BAKED_LABEL = (() => {
+  const d = new Date((BAKED.bakedAt || "2026-12-18") + "T00:00:00Z");
+  return new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(d);
+})();
+const snapshotSuffix = live => live ? "" : " · as of " + BAKED_LABEL;
 function nextGameIdx() {
   const now = Date.now();
   let i = state.games.findIndex(g => g.status === "live");
@@ -746,7 +759,8 @@ function renderSky(animate) {
   $("#sky-time").textContent = isNow ? "Now · " + fmtTime12(melbParts(new Date()).hour * 60 + melbParts(new Date()).minute) : fmtTime12(mins);
   $("#sky-temp").textContent = Math.round(slot.temp) + "°";
   $("#sky-label").textContent = slot.label;
-  $("#sky-feels").textContent = "Feels like " + Math.round(slot.feelsLike) + "° · H " + Math.round(w.high) + "°  L " + Math.round(w.low) + "°";
+  $("#sky-feels").textContent = "Feels like " + Math.round(slot.feelsLike) + "° · H " + Math.round(w.high) + "°  L " + Math.round(w.low) + "°" +
+    (state.weatherLive ? "" : " · snapshot " + BAKED_LABEL);
   const uv = slot.uv != null ? slot.uv : 0;
   const uvTxt = uv >= 10 ? String(Math.round(uv)) : (Math.round(uv * 10) / 10).toString();
   $("#sky-stats").innerHTML =
@@ -968,7 +982,7 @@ function renderArsenal() {
   renderArsenalExtras();
   $("#ars-updated").textContent = state.updatedAt
     ? "Updated " + new Intl.DateTimeFormat("en-AU", { timeZone: MELB, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(state.updatedAt)).toLowerCase()
-    : "Arsenal · Season 2026–27";
+    : "Snapshot · " + BAKED_LABEL;
 }
 function renderArsenalGame() {
   const g = selectedGame(state.arsSel);
@@ -1044,7 +1058,7 @@ function renderArsenalExtras() {
   // Ladders
   if (state.tables.length) {
     const t = state.tables[Math.min(state.ladderTab, state.tables.length - 1)];
-    html += '<div class="section"><h2>Ladders</h2><div class="seg" role="group" aria-label="Choose which competition\'s ladder to view">' +
+    html += '<div class="section"><h2>Ladders' + snapshotSuffix(state.tablesLive) + '</h2><div class="seg" role="group" aria-label="Choose which competition\'s ladder to view">' +
       state.tables.map((tb, i) => '<button type="button" data-ladder="' + i + '" class="' + (i === state.ladderTab ? "on" : "") + '">' + esc(compName(tb.competition)) + "</button>").join("") +
       '</div><div class="card" style="margin-top:12px;padding:8px 14px"><table class="ladder" aria-label="' + esc(t.competition) + ' ladder">' +
       "<thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>" +
@@ -1055,16 +1069,16 @@ function renderArsenalExtras() {
       "</tbody></table>" + zoneLegend(t) + "</div></div>";
   }
   // Injuries
-  if (BAKED.injuries && BAKED.injuries.length) {
-    html += '<div class="section"><h2>Arsenal injuries</h2><div class="card">' +
-      BAKED.injuries.map(i => '<div class="injury-row"><div><b>' + esc(i.name) + '</b> <span class="what">' + esc(i.position || "") +
+  if (state.injuries && state.injuries.length) {
+    html += '<div class="section"><h2>Arsenal injuries' + snapshotSuffix(state.injuriesLive) + '</h2><div class="card">' +
+      state.injuries.map(i => '<div class="injury-row"><div><b>' + esc(i.name) + '</b> <span class="what">' + esc(i.position || "") +
         (i.injury ? " · " + esc(i.injury) : "") + '</span></div><div class="back">' + esc(i.expectedReturn || "") + "</div></div>").join("") +
       "</div></div>";
   }
   // Top stats
-  if (BAKED.statLeaders && BAKED.statLeaders.length) {
-    const cat = BAKED.statLeaders[state.statIdx % BAKED.statLeaders.length];
-    html += '<div class="section"><h2>Arsenal top stats</h2>' +
+  if (state.statLeaders && state.statLeaders.length) {
+    const cat = state.statLeaders[state.statIdx % state.statLeaders.length];
+    html += '<div class="section"><h2>Arsenal top stats' + (state.statsLive ? " · Premier League" : snapshotSuffix(false)) + '</h2>' +
       '<div class="stat-nav"><button type="button" class="nav-arrow" data-stat="-1" aria-label="Previous stat">←</button>' +
       '<div class="stat-title">' + esc(cat.title) + '</div>' +
       '<button type="button" class="nav-arrow" data-stat="1" aria-label="Next stat">→</button></div>' +
@@ -1074,9 +1088,9 @@ function renderArsenalExtras() {
         (+l.value).toFixed(cat.decimals || 0) + "</span></div>").join("") + "</div></div>";
   }
   // Player ratings
-  if (BAKED.playerRatings && BAKED.playerRatings.length) {
-    html += '<div class="section"><h2>Player ratings · season average</h2><div class="card">' +
-      BAKED.playerRatings.map((p, i) => {
+  if (state.playerRatings && state.playerRatings.length) {
+    html += '<div class="section"><h2>Player ratings · season average' + snapshotSuffix(state.ratingsLive) + '</h2><div class="card">' +
+      state.playerRatings.map((p, i) => {
         const col = p.seasonAvg >= 7.3 ? "rgba(26,158,84,.16);color:var(--win)" : p.seasonAvg >= 6.8 ? "rgba(232,163,23,.18);color:#b97d0a" : "rgba(217,4,41,.1);color:var(--accent-deep)";
         const open = state.ratingOpen === i;
         return '<button type="button" class="rating-row" data-rating="' + i + '" aria-expanded="' + open + '">' +
@@ -1088,16 +1102,16 @@ function renderArsenalExtras() {
       }).join("") + "</div></div>";
   }
   // News
-  if (BAKED.news && BAKED.news.length) {
-    html += '<div class="section"><h2>Latest Arsenal news</h2><div class="card">' +
-      BAKED.news.map(n => '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+  if (state.news && state.news.length) {
+    html += '<div class="section"><h2>Latest Arsenal news' + snapshotSuffix(state.newsLive) + '</h2><div class="card">' +
+      state.news.map(n => '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
         '<div class="news-title">' + esc(n.title) + '</div><div class="news-meta">' + esc(n.source) + " · " + timeAgo(n.publishedUtc) + "</div></a>").join("") +
       "</div></div>";
   }
   host.innerHTML = html;
   $$("[data-ladder]", host).forEach(b => b.addEventListener("click", () => { state.ladderTab = +b.dataset.ladder; renderArsenalExtras(); const g = selectedGame(state.arsSel); if (g) renderGameExtras(g); }));
   $$("[data-stat]", host).forEach(b => b.addEventListener("click", () => {
-    const n = BAKED.statLeaders.length;
+    const n = state.statLeaders.length;
     state.statIdx = (state.statIdx + (+b.dataset.stat) + n) % n;
     renderArsenalExtras(); const g = selectedGame(state.arsSel); if (g) renderGameExtras(g);
   }));
@@ -1242,7 +1256,7 @@ $("#gym-reset").addEventListener("click", () => {
 /* ---------------- Live data ---------------- */
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer";
 async function fetchJSON(url) {
-  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  const r = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
@@ -1328,12 +1342,8 @@ async function loadGames() {
     (past.events || []).concat(future.events || []).forEach(e => { const g = parseEspnEvent(e); if (g) byId[g.id] = g; });
     const games = Object.values(byId).sort((a, b) => new Date(a.kickoffUtc) - new Date(b.kickoffUtc));
     if (games.length < 10) return;
-    // Keep baked chances/standings where the live feed has none yet.
-    const bakedById = {}; (BAKED.games || []).forEach(g => bakedById[g.id] = g);
-    games.forEach(g => {
-      const b = bakedById[g.id];
-      if (b) { g.chances = b.chances; g.homeStanding = b.homeStanding; g.awayStanding = b.awayStanding; g.form = b.form; }
-    });
+    // Form, win chances and ladder spots come live from the per-game summary
+    // and standings feeds; baked values would go stale, so they are not merged in.
     state.games = games;
     state.updatedAt = Date.now();
     renderHomeMatch();
@@ -1369,6 +1379,8 @@ async function loadStandings() {
   }
   if (tables.length) {
     state.tables = tables;
+    state.tablesLive = true;
+    state.updatedAt = Date.now();
     renderHomeMatch();
     if (state.tab === "arsenal") renderArsenal();
   }
@@ -1447,14 +1459,125 @@ async function ensureSummary(g) {
   renderHomeMatch();
   if (state.tab === "arsenal") { renderArsenalGame(); }
 }
+
+/* ---- News, injuries and top stats: fetched live on every open ----
+   Sources checked 18 Dec 2026 for browser (CORS) access from any origin:
+   ESPN site/core APIs send Access-Control-Allow-Origin: *. FPL and the
+   Premier League API send no CORS header, Sofascore/FotMob block with 403,
+   and ESPN's rating fields are all zero, so player ratings have no live
+   source and stay as the dated snapshot. */
+function markArsenalUpdated() {
+  state.updatedAt = Date.now();
+  if (state.tab === "arsenal") renderArsenal();
+}
+async function loadNews() {
+  try {
+    const d = await fetchJSON(ESPN + "/all/news?team=359&limit=40");
+    const arts = (d.articles || []).filter(a => a.headline && a.links && a.links.web && a.links.web.href);
+    const arsenal = arts.filter(a => (a.categories || []).some(c => c.description === "Arsenal"));
+    const picked = (arsenal.length >= 5 ? arsenal : arts)
+      .sort((a, b) => new Date(b.published) - new Date(a.published)).slice(0, 12);
+    if (picked.length < 3) return;
+    state.news = picked.map(a => ({
+      title: a.headline, source: "ESPN",
+      url: a.links.web.href, publishedUtc: a.published,
+    }));
+    state.newsLive = true;
+    markArsenalUpdated();
+  } catch (e) { /* dated snapshot stays, labelled as such */ }
+}
+const STAT_CATS = [
+  ["totalGoals", "Most goals", 0, false],
+  ["goalAssists", "Most assists", 0, false],
+  ["shotAssists", "Most chances created", 0, false],
+  ["bigChanceCreated", "Most big chances created", 0, false],
+  ["accuratePasses", "Accurate passes per 90", 1, true],
+  ["duelsWon", "Duels won per 90", 1, true],
+  ["totalTackles", "Tackles per 90", 1, true],
+  ["interceptions", "Interceptions per 90", 1, true],
+  ["totalClearance", "Clearances per 90", 1, true],
+  ["recoveries", "Ball recoveries per 90", 1, true],
+];
+async function loadRoster() {
+  try {
+    const d = await fetchJSON(ESPN + "/eng.1/teams/359/roster");
+    const athletes = d.athletes || [];
+    if (athletes.length < 10) return;
+    // Injuries: ESPN lists them on the roster when it has them. It often
+    // lists none for soccer even when a player is out, so an empty live
+    // list keeps the dated snapshot instead of claiming everyone is fit.
+    const injured = [];
+    athletes.forEach(a => {
+      (a.injuries || []).forEach(inj => {
+        const det = inj.details || {};
+        injured.push({
+          name: a.displayName,
+          position: a.position ? a.position.name : "",
+          injury: det.type || det.detail || inj.type || "Injured",
+          expectedReturn: det.returnDate
+            ? "Back " + fmtDay(det.returnDate)
+            : (inj.status || (a.status && a.status.name !== "Active" ? a.status.name : "")),
+        });
+      });
+      if (!(a.injuries || []).length && a.status && a.status.name && a.status.name !== "Active") {
+        injured.push({ name: a.displayName, position: a.position ? a.position.name : "",
+          injury: a.status.name, expectedReturn: "" });
+      }
+    });
+    if (injured.length) {
+      state.injuries = injured;
+      state.injuriesLive = true;
+    }
+    // Top stats: per-player Premier League season totals from ESPN's core
+    // API (the roster feed only carries a handful of basic stats).
+    const season = d.season && d.season.year ? d.season.year : 2026;
+    const played = athletes.filter(a => {
+      const cats = a.statistics && a.statistics.splits ? a.statistics.splits.categories || [] : [];
+      const apps = cats.flatMap(c => c.stats || []).find(x => x.name === "appearances");
+      return apps && apps.value > 0;
+    });
+    const results = await Promise.allSettled(played.map(a =>
+      fetchJSON("https://sports.core.api.espn.com/v2/sports/soccer/leagues/eng.1/seasons/" +
+        season + "/types/1/athletes/" + a.id + "/statistics?lang=en&region=us")
+        .then(st => ({ athlete: a, st }))));
+    const players = [];
+    results.forEach(r => {
+      if (r.status !== "fulfilled") return;
+      const stats = {};
+      const cats = r.value.st.splits ? r.value.st.splits.categories || [] : [];
+      cats.forEach(c => (c.stats || []).forEach(x => { stats[x.name] = x.value; }));
+      if (!(stats.minutes > 0)) return;
+      players.push({ name: r.value.athlete.displayName,
+        position: r.value.athlete.position ? r.value.athlete.position.name : "", stats });
+    });
+    if (players.length < 10) { markArsenalUpdated(); return; }
+    state.statLeaders = STAT_CATS.map(([key, title, decimals, per90]) => {
+      const pool = per90 ? players.filter(pl => pl.stats.minutes >= 270) : players;
+      const leaders = pool.map(pl => ({
+        name: pl.name, position: pl.position,
+        value: per90 ? (pl.stats[key] || 0) / pl.stats.minutes * 90 : (pl.stats[key] || 0),
+      })).filter(l => l.value > 0).sort((x, y) => y.value - x.value).slice(0, 5);
+      return { key, title, decimals, leaders };
+    }).filter(c => c.leaders.length >= 3);
+    if (state.statLeaders.length) state.statsLive = true;
+    markArsenalUpdated();
+  } catch (e) { /* dated snapshot stays, labelled as such */ }
+}
+async function refreshAll() {
+  state.lastFetchAt = Date.now();
+  await Promise.allSettled([loadWeather(), loadGames(), loadStandings(), loadNews(), loadRoster()]);
+  const g = selectedGame(state.arsSel);
+  if (g) ensureSummary(g);
+  const home = selectedGame(state.homeSel);
+  if (home) ensureSummary(home);
+  renderHomeMatch();
+  if (state.tab === "arsenal") renderArsenal();
+}
 $("#ars-refresh").addEventListener("click", async e => {
   const btn = e.currentTarget;
   btn.disabled = true; btn.textContent = "Refreshing…";
   state.summaries = {};
-  await Promise.allSettled([loadGames(), loadStandings(), loadWeather()]);
-  const g = selectedGame(state.arsSel);
-  if (g) await ensureSummary(g);
-  renderArsenal();
+  await refreshAll();
   btn.disabled = false; btn.textContent = "↻ Refresh";
 });
 
@@ -1482,9 +1605,22 @@ setInterval(() => { // minute tick: header, sky "now", countdown words
   positionPill(0, false);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
   if (!standalone) $("#install-card").hidden = false;
-  loadWeather();
-  loadGames().then(loadStandings);
+  refreshAll();
 })();
+// iOS often resumes the Home Screen app without reloading it, so refetch
+// everything when it comes back to the front after a few minutes away.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (Date.now() - state.lastFetchAt < 5 * 60e3) return;
+  state.summaries = {};
+  refreshAll();
+});
+window.addEventListener("pageshow", e => {
+  if (e.persisted && Date.now() - state.lastFetchAt >= 5 * 60e3) {
+    state.summaries = {};
+    refreshAll();
+  }
+});
 
 </script>
 </body>
