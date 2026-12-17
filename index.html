@@ -12,7 +12,7 @@
 <!-- Bump on every deploy (and APP_VERSION in the script to match): the
      Home Screen app compares this against the live page and reloads
      itself when a newer version is up, instead of running a stale copy. -->
-<meta name="finny-version" content="2026.12.18-2" />
+<meta name="finny-version" content="2026.12.18-3" />
 <meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)" />
 <link rel="manifest" href="manifest.json" />
@@ -336,8 +336,6 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 .sep{font-family:"IBM Plex Mono",monospace;color:var(--gym-dim);font-weight:600;font-size:1.05rem;padding-top:13px}
 .unit{font-family:"IBM Plex Mono",monospace;font-size:.85rem;font-weight:600;color:var(--gym-dim);padding-right:6px}
 .ex-detail{font-size:13px;color:var(--gym-dim);margin:9px 0 16px;font-family:"IBM Plex Mono",monospace}
-.abs-head{display:flex;justify-content:space-between;gap:12px;margin-top:20px;padding:12px 14px;
-  background:var(--gym-accent-bg);border-radius:14px;font-size:14px;font-weight:700;color:var(--gym-accent-strong)}
 .group-foot{display:flex;justify-content:space-between;font-size:13.5px;color:var(--gym-dim);padding-top:12px;font-weight:600}
 
 /* ---------- Tab bar ---------- */
@@ -555,11 +553,6 @@ const GYM_ORIGINAL = [
     { name: "Chest press — flat", reps: 9, sets: 4, weight: 30 },
     { name: "Chest press — incline", reps: 9, sets: 4, weight: 27 },
     { name: "Pec fly", reps: 10, sets: 4, weight: 113 },
-  ], abs: [
-    { name: "Sit-ups — first half", reps: 20, sets: 2 },
-    { name: "Sit-ups — second half", reps: 20, sets: 2 },
-    { name: "Russian twists — each side", reps: 20, sets: 2, perSide: true },
-    { name: "Sit-ups — full", reps: 20, sets: 2 },
   ]},
   { id: "legs", name: "Legs", days: "Tuesday & Saturday", exercises: [
     { name: "Assisted belt squats", reps: 10, sets: 5, weight: 220 },
@@ -1416,7 +1409,7 @@ function todayGym() { return SPLIT_BY_DAY[melbParts(new Date()).weekday]; }
 function exVolume(ex) { return ex.weight ? ex.reps * ex.sets * ex.weight : 0; }
 function groupVolume(g) { return g.exercises.reduce((s, ex) => s + exVolume(ex), 0); }
 function groupSets(g) {
-  return g.exercises.reduce((s, ex) => s + ex.sets, 0) + (g.abs ? g.abs.reduce((s, ex) => s + ex.sets, 0) : 0);
+  return g.exercises.reduce((s, ex) => s + ex.sets, 0);
 }
 function fmtNum(n) { return n.toLocaleString("en-AU"); }
 function stepperHTML(gi, kind, ei, field, value, label, unit) {
@@ -1432,10 +1425,10 @@ function stepperHTML(gi, kind, ei, field, value, label, unit) {
    a number (which re-renders the gym) doesn't collapse the open row. */
 const gymOpen = new Set();
 function exerciseHTML(g, gi, kind, ex, ei) {
-  const totalReps = ex.reps * ex.sets * (ex.perSide ? 2 : 1);
+  const totalReps = ex.reps * ex.sets;
   const key = gi + ":" + kind + ":" + ei;
   const open = gymOpen.has(key);
-  const spec = ex.reps + (ex.perSide ? "/side" : "") + " × " + ex.sets +
+  const spec = ex.reps + " × " + ex.sets +
     (ex.weight != null ? " @ " + ex.weight + "kg" : "");
   return '<div class="ex' + (open ? " open" : "") + '">' +
     '<button type="button" class="ex-row" data-toggle="' + key + '" aria-expanded="' + open + '">' +
@@ -1444,11 +1437,11 @@ function exerciseHTML(g, gi, kind, ex, ei) {
     '<span class="ex-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>' +
     "</button>" +
     '<div class="ex-panel"><div class="ex-panel-in"><div class="ex-controls">' +
-    stepperHTML(gi, kind, ei, "reps", ex.reps, ex.perSide ? "Reps / side" : "Reps") +
+    stepperHTML(gi, kind, ei, "reps", ex.reps, "Reps") +
     '<span class="sep">×</span>' +
     stepperHTML(gi, kind, ei, "sets", ex.sets, "Sets") +
     (ex.weight != null ? '<span class="sep">@</span>' + stepperHTML(gi, kind, ei, "weight", ex.weight, "Weight", "kg") : "") +
-    '</div><div class="ex-detail">' + ex.reps + " reps" + (ex.perSide ? " / side" : "") + " · " + ex.sets + " sets · " + totalReps + " total reps" +
+    '</div><div class="ex-detail">' + ex.reps + " reps · " + ex.sets + " sets · " + totalReps + " total reps" +
     (ex.weight ? " · " + fmtNum(exVolume(ex)) + " kg volume" : "") + "</div></div></div></div>";
 }
 function renderGym() {
@@ -1459,8 +1452,7 @@ function renderGym() {
   const tg = gym.find(g => g.name === today);
   let todayHTML;
   if (tg) {
-    const rows = tg.exercises.map(ex => "<div><span>" + esc(ex.name) + '</span><span class="spec">' + ex.reps + " × " + ex.sets + " @ " + ex.weight + "kg</span></div>").join("") +
-      (tg.abs ? '<div><span>Abs finisher</span><span class="spec">2 sets of everything</span></div>' : "");
+    const rows = tg.exercises.map(ex => "<div><span>" + esc(ex.name) + '</span><span class="spec">' + ex.reps + " × " + ex.sets + " @ " + ex.weight + "kg</span></div>").join("");
     todayHTML = '<div class="today-card"><div class="today-eyebrow">Today · ' + weekdayLong + '</div>' +
       '<div class="today-title">' + tg.name + ' day</div>' +
       '<div class="today-sub">' + groupSets(tg) + " sets · " + fmtNum(groupVolume(tg)) + ' kg total volume</div>' +
@@ -1483,7 +1475,7 @@ function renderGym() {
     '<div class="week-day' + (d === p.weekday ? " today" : "") + (SPLIT_BY_DAY[d] === "Off" ? " off" : "") + '">' +
     '<div class="d">' + d + '</div><div class="w">' + SPLIT_BY_DAY[d] + "</div></div>").join("");
   // Stats
-  const allEx = gym.flatMap(g => g.exercises.concat(g.abs || []));
+  const allEx = gym.flatMap(g => g.exercises);
   const totalSets = gym.reduce((s, g) => s + groupSets(g), 0);
   const totalVol = gym.reduce((s, g) => s + groupVolume(g), 0);
   $("#gym-stats").innerHTML =
@@ -1500,10 +1492,8 @@ function renderGym() {
       '<div class="group-head"><span class="group-num">0' + (gi + 1) + "</span><h2>" + g.name + "</h2>" +
       (isToday ? '<span class="today-badge">● Today</span>' : "") +
       '<span class="group-vol">' + fmtNum(groupVolume(g)) + " kg vol</span></div>" +
-      '<div class="group-sub">' + g.days + " · " + (g.exercises.length + (g.abs ? g.abs.length : 0)) + " exercises · " + groupSets(g) + " sets</div>" +
+      '<div class="group-sub">' + g.days + " · " + g.exercises.length + " exercises · " + groupSets(g) + " sets</div>" +
       g.exercises.map((ex, ei) => exerciseHTML(g, gi, "ex", ex, ei)).join("") +
-      (g.abs ? '<div class="abs-head"><span>Abs finisher</span><span>2 sets of everything · bodyweight</span></div>' +
-        g.abs.map((ex, ei) => exerciseHTML(g, gi, "abs", ex, ei)).join("") : "") +
       '<div class="group-foot"><span>Top weight</span><span>' + top.weight + " kg — " + esc(top.name.replace(/^.*— /, "")) + "</span></div>" +
       "</div>";
   }).join("");
@@ -1511,7 +1501,7 @@ function renderGym() {
 }
 function gymSet(gi, kind, ei, field, value) {
   const g = gym[gi]; if (!g) return;
-  const ex = kind === "abs" ? g.abs[ei] : g.exercises[ei]; if (!ex) return;
+  const ex = g.exercises[ei]; if (!ex) return;
   const min = field === "weight" ? 0 : 1;
   ex[field] = Math.max(min, Math.min(999, Math.round(value) || min));
   renderGym();
@@ -1526,7 +1516,7 @@ function bindGymControls() {
   }));
   $$("[data-step]").forEach(b => b.addEventListener("click", () => {
     const [gi, kind, ei, field, dir] = b.dataset.step.split(":");
-    const g = gym[+gi], ex = kind === "abs" ? g.abs[+ei] : g.exercises[+ei];
+    const g = gym[+gi], ex = g.exercises[+ei];
     const step = field === "weight" ? (ex.weight >= 100 ? 5 : 1) : 1;
     gymSet(+gi, kind, +ei, field, ex[field] + step * (+dir));
   }));
@@ -1924,7 +1914,7 @@ window.addEventListener("pageshow", e => {
    copy never loops. Bump APP_VERSION and the meta tag together on every
    deploy. Only runs in the Home Screen app / on the live site, never in
    previews. */
-const APP_VERSION = "2026.12.18-2";
+const APP_VERSION = "2026.12.18-3";
 (function versionCheck() {
   const standalone = window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone;
