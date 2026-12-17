@@ -12,7 +12,7 @@
 <!-- Bump on every deploy (and APP_VERSION in the script to match): the
      Home Screen app compares this against the live page and reloads
      itself when a newer version is up, instead of running a stale copy. -->
-<meta name="finny-version" content="2026.12.18-3" />
+<meta name="finny-version" content="2026.12.18-4" />
 <meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)" />
 <link rel="manifest" href="manifest.json" />
@@ -272,12 +272,8 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 .today-eyebrow{font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;opacity:.85}
 .today-title{font-size:clamp(34px,10vw,48px);font-weight:800;letter-spacing:-.03em;line-height:1.02;margin-top:6px}
 .today-sub{font-size:14.5px;opacity:.88;margin-top:6px;line-height:1.45}
-.today-list{margin-top:16px;display:grid;gap:7px}
-.today-list div{display:flex;justify-content:space-between;gap:14px;font-size:14.5px;border-top:1px solid rgba(255,255,255,.22);padding-top:7px}
-@media (prefers-color-scheme:dark){.today-list div{border-top-color:rgba(255,255,255,.14)}}
-.today-list .spec{font-family:"IBM Plex Mono",monospace;font-size:.86rem;font-weight:600;white-space:nowrap}
-.today-jump{margin-top:18px;background:#fff;color:#22333d;font-weight:800;font-size:14.5px;
-  padding:12px 18px;border-radius:99px;min-height:46px}
+.today-group{margin-top:6px}
+.all-title{font-size:clamp(28px,8vw,38px);font-weight:800;letter-spacing:-.03em;margin:40px 0 0}
 .week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:22px}
 .week-day{text-align:center;padding:10px 2px;border-radius:14px;background:var(--surface);border:1px solid var(--gym-line)}
 .week-day .d{font-family:"IBM Plex Mono",monospace;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gym-dim)}
@@ -288,7 +284,7 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 .gym-stat{background:var(--surface);border:1px solid var(--gym-line);border-radius:16px;padding:13px 6px;text-align:center}
 .gym-stat b{display:block;font-family:"IBM Plex Mono",monospace;font-size:1.18rem;font-weight:700;letter-spacing:-.02em}
 .gym-stat span{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gym-dim);margin-top:3px}
-.gym-toolbar{display:flex;align-items:center;gap:8px;margin-top:26px;flex-wrap:wrap}
+.gym-toolbar{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
 .chip{padding:9px 16px;border-radius:99px;background:var(--gym-chip);font-weight:700;font-size:14px;min-height:42px;color:var(--gym-ink)}
 .chip.on{background:var(--gym-accent-strong);color:#fff}
 @media (prefers-color-scheme:dark){.chip.on{background:var(--gym-accent);color:#10161c}}
@@ -456,11 +452,12 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
   <div id="gym-today"></div>
   <div class="week-strip" id="gym-week"></div>
   <div class="gym-stats" id="gym-stats"></div>
+  <h2 class="all-title">All workouts</h2>
   <div class="gym-toolbar" id="gym-toolbar">
-    <button class="chip on" type="button" data-filter="all">All</button>
     <button class="chip" type="button" data-filter="chest">Chest</button>
     <button class="chip" type="button" data-filter="legs">Legs</button>
     <button class="chip" type="button" data-filter="arms">Arms</button>
+    <button class="chip on" type="button" data-filter="all">All</button>
     <button class="reset-btn" id="gym-reset" type="button">Reset to original</button>
   </div>
   <div class="gym-hint">Tap the arrow on an exercise to change its reps, sets &amp; weight. Changes stay while the app is open.</div>
@@ -646,7 +643,7 @@ function setTab(tab, scroll) {
   positionPill(TABS.indexOf(tab), false);
   if (scroll !== false) window.scrollTo({ top: 0, behavior: "instant" });
   if (tab === "arsenal") renderArsenal();
-  if (tab === "gym") renderGym();
+  if (tab === "gym") { gymFilter = "all"; renderGym(); }
 }
 function pillGeom() {
   const bar = $("#tabbar"), btns = $$(".tab-btn");
@@ -1448,27 +1445,26 @@ function renderGym() {
   const today = todayGym();
   const p = melbParts(new Date());
   const weekdayLong = new Intl.DateTimeFormat("en-AU", { timeZone: MELB, weekday: "long" }).format(new Date());
-  // Today card
-  const tg = gym.find(g => g.name === today);
+  // Today first: summary card with today's editable exercises directly
+  // under it. The full Chest/Legs/Arms list is last, below the week
+  // strip and stats, filtered by the chips (All last, on when opened).
+  // Thursday has no today group — just the day-off card, list still last.
+  const tgi = gym.findIndex(g => g.name === today);
+  const tg = tgi >= 0 ? gym[tgi] : null;
   let todayHTML;
   if (tg) {
-    const rows = tg.exercises.map(ex => "<div><span>" + esc(ex.name) + '</span><span class="spec">' + ex.reps + " × " + ex.sets + " @ " + ex.weight + "kg</span></div>").join("");
     todayHTML = '<div class="today-card"><div class="today-eyebrow">Today · ' + weekdayLong + '</div>' +
       '<div class="today-title">' + tg.name + ' day</div>' +
-      '<div class="today-sub">' + groupSets(tg) + " sets · " + fmtNum(groupVolume(tg)) + ' kg total volume</div>' +
-      '<div class="today-list">' + rows + "</div>" +
-      '<button type="button" class="today-jump" id="gym-jump">Jump to today\'s workout ↓</button></div>';
+      '<div class="today-sub">' + groupSets(tg) + " sets · " + fmtNum(groupVolume(tg)) + ' kg total volume</div></div>' +
+      '<div class="group today-group" id="group-today-' + tg.id + '">' +
+      tg.exercises.map((ex, ei) => exerciseHTML(tg, tgi, "today", ex, ei)).join("") +
+      "</div>";
   } else {
     todayHTML = '<div class="today-card"><div class="today-eyebrow">Today · ' + weekdayLong + '</div>' +
       '<div class="today-title">Day off</div>' +
       '<div class="today-sub">No workout today. Rest, eat well and recover — your muscles grow between sessions, not just during them. Chest is up tomorrow.</div></div>';
   }
   $("#gym-today").innerHTML = todayHTML;
-  const jump = $("#gym-jump");
-  if (jump) jump.addEventListener("click", () => {
-    const el = document.getElementById("group-" + tg.id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
   // Week strip
   const order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   $("#gym-week").innerHTML = order.map(d =>
@@ -1483,7 +1479,8 @@ function renderGym() {
     '<div class="gym-stat"><b>3</b><span>Groups</span></div>' +
     '<div class="gym-stat"><b>' + totalSets + "</b><span>Sets</span></div>" +
     '<div class="gym-stat"><b>' + fmtNum(totalVol) + "</b><span>kg volume</span></div>";
-  // Groups
+  // Groups (full list, last)
+  $$("#gym-toolbar .chip").forEach(c => c.classList.toggle("on", c.dataset.filter === gymFilter));
   $("#gym-groups").innerHTML = gym.map((g, gi) => {
     if (gymFilter !== "all" && gymFilter !== g.id) return "";
     const isToday = g.name === today;
@@ -1914,7 +1911,7 @@ window.addEventListener("pageshow", e => {
    copy never loops. Bump APP_VERSION and the meta tag together on every
    deploy. Only runs in the Home Screen app / on the live site, never in
    previews. */
-const APP_VERSION = "2026.12.18-3";
+const APP_VERSION = "2026.12.18-4";
 (function versionCheck() {
   const standalone = window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone;
