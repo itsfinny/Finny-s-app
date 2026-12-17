@@ -318,18 +318,38 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 .group-foot{display:flex;justify-content:space-between;font-size:13.5px;color:var(--gym-dim);padding-top:12px;font-weight:600}
 
 /* ---------- Tab bar ---------- */
-.tabbar-wrap{position:fixed;left:0;right:0;z-index:50;display:flex;justify-content:center;pointer-events:none;
+.tabbar-wrap{position:fixed;left:0;right:0;z-index:50;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;
   bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.reorder-bar{pointer-events:auto;display:none;align-items:center;gap:14px;background:var(--tabbar-bg);
+  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid var(--border);border-radius:99px;padding:6px 6px 6px 16px;box-shadow:var(--shadow);
+  font-size:13px;font-weight:600;color:var(--dim);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tabbar-wrap.reordering .reorder-bar{display:flex;animation:reorder-in .3s cubic-bezier(.22,1,.36,1) both}
+@keyframes reorder-in{from{opacity:0;transform:translateY(10px) scale(.95)}}
+.reorder-done{background:var(--tabbar-pill);color:var(--tabbar-on);font-weight:800;font-size:13.5px;
+  padding:8px 18px;border-radius:99px;min-height:36px}
+.reorder-done:active{opacity:.75}
 .tabbar{pointer-events:auto;position:relative;display:flex;width:min(400px,calc(100vw - 36px));
   background:var(--tabbar-bg);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
-  border:1px solid var(--border);border-radius:99px;padding:5px;box-shadow:var(--shadow);touch-action:none;user-select:none;-webkit-user-select:none}
+  border:1px solid var(--border);border-radius:99px;padding:5px;box-shadow:var(--shadow);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tabbar-pill{position:absolute;top:5px;bottom:5px;border-radius:99px;background:var(--tabbar-pill);
   transition:left .5s cubic-bezier(.22,1,.36,1),width .5s cubic-bezier(.22,1,.36,1);will-change:left,width}
 .tabbar.dragging .tabbar-pill{transition:none}
 .tab-btn{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;
-  padding:7px 0 6px;border-radius:99px;font-size:12px;font-weight:700;color:var(--tabbar-off);min-height:52px;transition:color .3s}
-.tab-btn svg{width:22px;height:22px}
+  padding:7px 0 6px;border-radius:99px;font-size:12px;font-weight:700;color:var(--tabbar-off);min-height:52px;
+  transition:color .3s,background .2s,box-shadow .2s;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tab-btn svg{width:22px;height:22px;pointer-events:none}
 .tab-btn.on{color:var(--tabbar-on)}
+/* Reorder mode: tabs wiggle (via the independent rotate property, so the
+   slide-aside transform still applies) and the dragged tab lifts. */
+@keyframes tab-wiggle{from{rotate:-1.4deg}to{rotate:1.4deg}}
+.tabbar.reordering .tab-btn{animation:tab-wiggle .26s ease-in-out infinite alternate;cursor:grab;
+  transition:transform .25s cubic-bezier(.22,1,.36,1),color .3s,background .2s,box-shadow .2s}
+.tabbar.reordering .tab-btn:nth-child(3){animation-delay:.08s}
+.tabbar.reordering .tab-btn:nth-child(4){animation-delay:.16s}
+.tabbar.reordering .tab-btn.lifted{animation:none;rotate:0deg;z-index:3;cursor:grabbing;
+  background:var(--surface);color:var(--text);box-shadow:0 12px 28px rgba(0,0,0,.22);
+  transition:color .2s,background .2s,box-shadow .2s}
 </style>
 </head>
 <body>
@@ -423,7 +443,11 @@ table.ladder tr.ars td{background:rgba(217,4,41,.07);font-weight:800}
 
 </main>
 
-<nav class="tabbar-wrap" aria-label="Sections">
+<nav class="tabbar-wrap" id="tabbar-wrap" aria-label="Sections">
+  <div class="reorder-bar" id="reorder-bar">
+    <span>Drag tabs to reorder</span>
+    <button class="reorder-done" id="reorder-done" type="button">Done</button>
+  </div>
   <div class="tabbar" id="tabbar">
     <div class="tabbar-pill" id="tabbar-pill"></div>
     <button class="tab-btn on" type="button" data-tab="home" aria-label="Home">
@@ -574,8 +598,26 @@ function selectedGame(sel) {
   return state.games[nextGameIdx()] || null;
 }
 
-/* ---------------- Tabs + pull-glide pill ---------------- */
-const TABS = ["home", "arsenal", "gym"];
+/* ---------------- Tabs + pull-glide pill + long-press reorder ----------------
+   TABS is the on-screen order (default Home, Arsenal, Gym). Long-pressing
+   the tab bar enters reorder mode; the chosen order is kept on this device
+   in localStorage so it survives closing and reopening the app. The button
+   DOM order is always kept equal to TABS, so every index-based lookup
+   (pill position, glide hover, tap target) follows the new order. */
+const TAB_IDS = ["home", "arsenal", "gym"];
+let TABS = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("finny-tab-order") || "null");
+    if (Array.isArray(saved) && saved.length === TAB_IDS.length &&
+        TAB_IDS.every(t => saved.includes(t))) return saved;
+  } catch (e) { /* storage unavailable: default order */ }
+  return TAB_IDS.slice();
+})();
+function applyTabOrder() {
+  const bar = $("#tabbar");
+  TABS.forEach(t => bar.appendChild(bar.querySelector('[data-tab="' + t + '"]')));
+}
+applyTabOrder();
 function setTab(tab, scroll) {
   state.tab = tab;
   TABS.forEach(t => $("#view-" + t).classList.toggle("active", t === tab));
@@ -595,8 +637,11 @@ function positionPill(i, stretch) {
   if (!stretch) { pill.style.left = g.left(i) + "px"; pill.style.width = g.w + "px"; }
 }
 (function tabbarDrag() {
-  const bar = $("#tabbar"), pill = $("#tabbar-pill");
-  let drag = null;
+  const bar = $("#tabbar"), pill = $("#tabbar-pill"), wrap = $("#tabbar-wrap");
+  let drag = null;          // normal mode: tap / pull-glide tracking
+  let reorderMode = false;  // long-press entered; tabs wiggle, Done shows
+  let reorderDrag = null;   // reorder mode: the tab being dragged
+  let longPressTimer = null;
   // setPointerCapture on the bar retargets the following click to the bar
   // itself, so a plain tap never reaches the button's click handler. Taps
   // are therefore resolved on pointerup (below), and the trailing click —
@@ -604,16 +649,118 @@ function positionPill(i, stretch) {
   // where a drag landed. Clicks with no preceding pointer tap (keyboard,
   // assistive tech) still go through the button handler.
   let suppressClickUntil = 0;
+
+  function enterReorder() {
+    reorderMode = true;
+    bar.classList.add("reordering");
+    wrap.classList.add("reordering");
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+  function exitReorder() {
+    if (!reorderMode) return;
+    reorderMode = false;
+    cancelReorderDrag();
+    bar.classList.remove("reordering");
+    wrap.classList.remove("reordering");
+    positionPill(TABS.indexOf(state.tab), false);
+  }
+  $("#reorder-done").addEventListener("click", exitReorder);
+  // Tapping anywhere outside the tab bar finishes reordering, and that tap
+  // is swallowed so it doesn't also press whatever sits underneath.
+  document.addEventListener("pointerdown", e => {
+    if (reorderMode && !wrap.contains(e.target)) {
+      exitReorder();
+      suppressClickUntil = Date.now() + 500;
+      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 600);
+    }
+  }, true);
+  // No iOS callout / context menu from holding a tab.
+  bar.addEventListener("contextmenu", e => e.preventDefault());
+
+  function startReorderDrag(pointerId, clientX) {
+    const rect = bar.getBoundingClientRect(), g = pillGeom();
+    const idx = Math.max(0, Math.min(2, Math.floor((clientX - rect.left - 5) / g.w)));
+    reorderDrag = { id: pointerId, from: idx, target: idx, startX: clientX, dx: 0,
+                    btn: $$(".tab-btn")[idx] };
+    reorderDrag.btn.classList.add("lifted");
+    bar.classList.add("dragging"); // pill follows without lag
+    moveReorderDrag(clientX);
+  }
+  function moveReorderDrag(clientX) {
+    const g = pillGeom(), rd = reorderDrag;
+    rd.dx = Math.max(-rd.from * g.w, Math.min((2 - rd.from) * g.w, clientX - rd.startX));
+    rd.target = Math.max(0, Math.min(2, Math.round(rd.from + rd.dx / g.w)));
+    rd.btn.style.transform = "translate(" + rd.dx + "px,-5px) scale(1.12)";
+    // The other tabs slide aside to show the landing spot.
+    $$(".tab-btn").forEach((b, i) => {
+      if (b === rd.btn) return;
+      let shift = 0;
+      if (rd.from < rd.target && i > rd.from && i <= rd.target) shift = -g.w;
+      if (rd.from > rd.target && i < rd.from && i >= rd.target) shift = g.w;
+      b.style.transform = shift ? "translateX(" + shift + "px)" : "";
+    });
+    // Pill tracks the current tab's slot while tabs move around it.
+    const cur = TABS.indexOf(state.tab);
+    let slot = cur;
+    if (cur === rd.from) slot = rd.from + rd.dx / g.w;
+    else if (rd.from < rd.target && cur > rd.from && cur <= rd.target) slot = cur - 1;
+    else if (rd.from > rd.target && cur < rd.from && cur >= rd.target) slot = cur + 1;
+    pill.style.left = (5 + slot * g.w) + "px";
+    pill.style.width = g.w + "px";
+  }
+  function clearReorderTransforms() {
+    $$(".tab-btn").forEach(b => { b.style.transform = ""; b.classList.remove("lifted"); });
+  }
+  function cancelReorderDrag() {
+    if (!reorderDrag) return;
+    reorderDrag = null;
+    clearReorderTransforms();
+    bar.classList.remove("dragging");
+  }
+  function dropReorderDrag() {
+    const rd = reorderDrag;
+    reorderDrag = null;
+    clearReorderTransforms();
+    bar.classList.remove("dragging");
+    if (rd.target !== rd.from) {
+      const next = TABS.slice();
+      next.splice(rd.target, 0, next.splice(rd.from, 1)[0]);
+      TABS = next;
+      applyTabOrder();
+      try { localStorage.setItem("finny-tab-order", JSON.stringify(TABS)); }
+      catch (e) { /* order still applies for this session */ }
+    }
+    // Stay in reorder mode (Done / tap outside exits); pill glides back
+    // under the current tab wherever it now sits.
+    positionPill(TABS.indexOf(state.tab), false);
+  }
+
   bar.addEventListener("pointerdown", e => {
-    const rect = bar.getBoundingClientRect();
-    drag = { id: e.pointerId, startX: e.clientX, moved: false, rect };
     bar.setPointerCapture(e.pointerId);
+    if (reorderMode) { startReorderDrag(e.pointerId, e.clientX); return; }
+    const rect = bar.getBoundingClientRect();
+    drag = { id: e.pointerId, startX: e.clientX, lastX: e.clientX, moved: false, rect };
+    // Hold ~0.5s without sliding into a glide: enter reorder mode and pick
+    // the held tab straight up, so the same touch can drag it into place.
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(() => {
+      if (!drag || drag.id !== e.pointerId || drag.moved) return;
+      const heldX = drag.lastX;
+      drag = null;
+      enterReorder();
+      startReorderDrag(e.pointerId, heldX);
+    }, 500);
   });
   bar.addEventListener("pointermove", e => {
+    if (reorderDrag && e.pointerId === reorderDrag.id) { moveReorderDrag(e.clientX); return; }
     if (!drag || e.pointerId !== drag.id) return;
+    drag.lastX = e.clientX;
     const dx = e.clientX - drag.startX;
     if (!drag.moved && Math.abs(dx) < 8) return;
     drag.moved = true;
+    clearTimeout(longPressTimer); // a glide is not a long-press
     bar.classList.add("dragging");
     const g = pillGeom(), cur = TABS.indexOf(state.tab);
     const restLeft = g.left(cur), restRight = restLeft + g.w;
@@ -636,6 +783,16 @@ function positionPill(i, stretch) {
     drag.hover = hover;
   });
   const end = e => {
+    clearTimeout(longPressTimer);
+    if (reorderDrag && e.pointerId === reorderDrag.id) {
+      suppressClickUntil = Date.now() + 500;
+      if (e.type === "pointercancel") {
+        cancelReorderDrag();
+        positionPill(TABS.indexOf(state.tab), false);
+      } else dropReorderDrag();
+      return;
+    }
+    if (reorderMode) return; // taps in reorder mode never switch views
     if (!drag || e.pointerId !== drag.id) return;
     const wasDrag = drag.moved, hover = drag.hover, rect = drag.rect;
     drag = null;
@@ -656,12 +813,11 @@ function positionPill(i, stretch) {
   bar.addEventListener("pointerup", end);
   bar.addEventListener("pointercancel", end);
   $$(".tab-btn").forEach(b => b.addEventListener("click", () => {
-    if (Date.now() < suppressClickUntil) return;
+    if (reorderMode || Date.now() < suppressClickUntil) return;
     setTab(b.dataset.tab);
   }));
   window.addEventListener("resize", () => positionPill(TABS.indexOf(state.tab), false));
 })();
-
 /* ---------------- Home header ---------------- */
 function renderHomeHead() {
   const now = new Date(), p = melbParts(now);
@@ -1626,7 +1782,7 @@ setInterval(() => { // minute tick: header, sky "now", countdown words
   renderSky(false);
   renderHomeMatch();
   renderGym();
-  positionPill(0, false);
+  positionPill(TABS.indexOf(state.tab), false);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
   if (!standalone) $("#install-card").hidden = false;
   refreshAll();
